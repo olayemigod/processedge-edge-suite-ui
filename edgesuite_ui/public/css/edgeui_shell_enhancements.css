@@ -28,6 +28,12 @@
   padding: clamp(.7rem, 1.1vw, .95rem) !important;
 }
 
+/* The imperative artwork lives in its own child. Never delete Vue's icon. */
+.edge-identity-owned-mark-active > :not([data-edge-identity-owned]) {
+  display: none !important;
+}
+.edge-identity-owned-content { display: contents; }
+
 .edge-identity-mark--image {
   background: var(--edge-color-surface, #fff) !important;
   border-color: var(--edge-color-border, #dce5ef) !important;

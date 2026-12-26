@@ -182,11 +182,36 @@ export function createEdgeSuiteRuntime({ version, components = {} } = {}) {
   return runtime;
 }
 
+// A bench can contain both the canonical and legacy bundle aliases. They
+// contain separate compiled Vue runtimes, so evaluating both must never
+// replace the Vue instance already used by mounted/cached product bundles.
+const STANDALONE_RUNTIME_OWNER = "__processedgeStandaloneRuntimeVersion";
+
+export function acquireStandaloneRuntime(options, target = globalThis) {
+  const existing = target.EdgeSuiteUI;
+  if (existing) {
+    if (existing[STANDALONE_RUNTIME_OWNER] !== options.version ||
+        existing.version !== options.version ||
+        typeof existing.createEdgeApp !== "function" || !existing.Vue) {
+      throw new Error("EdgeSuite runtime ownership conflict; reload the page with one compatible standalone runtime.");
+    }
+    return { runtime: existing, created: false };
+  }
+  const runtime = createEdgeSuiteRuntime(options);
+  Object.defineProperty(runtime, STANDALONE_RUNTIME_OWNER, {
+    value: options.version, enumerable: false, configurable: false,
+  });
+  return { runtime, created: true };
+}
+
 export function exposeEdgeSuiteRuntime(runtime, target = globalThis) {
   if (!runtime || typeof runtime.createEdgeApp !== "function") {
     throw new TypeError("A valid EdgeSuite UI runtime is required");
   }
 
+  if (target.EdgeSuiteUI && target.EdgeSuiteUI !== runtime) {
+    throw new Error("EdgeSuite runtime is already owned by another instance; replacement is not permitted.");
+  }
   target.EdgeSuiteUI = runtime;
 
   // Temporary migration alias for product bundles that still read window.EdgeUI.

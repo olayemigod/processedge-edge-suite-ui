@@ -13,6 +13,7 @@ function normalizeRoute(value) {
     .split(/[?#]/, 1)[0]
     .replace(/^\/+/, "")
     .replace(/^app\//i, "")
+    .replace(/^desk\//i, "")
     .toLowerCase();
 }
 
@@ -260,13 +261,16 @@ export function createProductContextController({ target = globalThis } = {}) {
       throw new Error("This product is not currently available.");
     }
     if (switching) return getActiveProduct();
-    if (selected.key === activeProductKey && options.force !== true) return selected;
+    const sharedConfig = target.frappe?.boot?.processedge_shared_branch_context;
+    const needsSharedHandshake = Boolean(sharedConfig?.enabled &&
+      sharedConfig.managed_products?.includes(selected.key));
+    if (selected.key === activeProductKey && options.force !== true && !needsSharedHandshake) return selected;
 
     switching = true;
     const previousKey = activeProductKey;
     try {
       const descriptor = descriptors.get(selected.key) || selected;
-      const handler = descriptor.activate || switchHandler;
+      const handler = needsSharedHandshake && switchHandler ? switchHandler : descriptor.activate || switchHandler;
       const activationResult = handler
         ? await handler({
             product: selected,
@@ -274,6 +278,7 @@ export function createProductContextController({ target = globalThis } = {}) {
             available_products: getAvailableProducts(),
           })
         : null;
+      if (activationResult?.cancelled === true) return getActiveProduct();
       if (activationResult?.available_products) {
         setAvailableProducts(activationResult);
       }

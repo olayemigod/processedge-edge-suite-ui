@@ -154,6 +154,13 @@
   min-height: calc(100vh - var(--edge-topbar-height));
   position: relative;
 }
+/* The main content occupies the whole row without a rendered sidebar. */
+.edge-shell-body:not(:has(> .edge-app-shell__sidebar:not([hidden]))) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.edge-shell-body > .edge-app-shell__sidebar[hidden] {
+  display: none;
+}
 .edge-sidebar {
   background: linear-gradient(180deg, color-mix(in srgb, var(--edge-color-surface) 97%, var(--edge-color-brand-50)), var(--edge-color-surface));
   border-right: 1px solid var(--edge-color-border);

@@ -34,7 +34,7 @@ import { reportScheduleComponents } from "./edgeui/report_schedule";
 import { reportShellActionComponents } from "./edgeui/report_shell_actions";
 import { reportSmartDateComponents } from "./edgeui/report_smart_date";
 import { installEdgeSuiteReportRuntime } from "./edgeui/report_runtime";
-import { createEdgeSuiteRuntime, exposeEdgeSuiteRuntime } from "./edgeui/runtime";
+import { acquireStandaloneRuntime, exposeEdgeSuiteRuntime } from "./edgeui/runtime";
 import { createCompatibleRuntimeComponents } from "./edgeui/runtime_component_compat";
 import { installSharedShellEnhancements } from "./edgeui/shell_enhancements";
 import { mountSharedPageShell, suppressNativeDeskPageChrome } from "./edgeui/shared_page_shell";
@@ -74,40 +74,44 @@ const components = Object.freeze(
   }),
 );
 
-const runtime = createEdgeSuiteRuntime({
+const { runtime, created } = acquireStandaloneRuntime({
   version: EDGE_SUITE_UI_VERSION,
   components,
-});
+}, globalThis);
 
-const frappeDeskUIAdapter = createFrappeDeskUIAdapter();
+// Alias or repeat execution re-exports the original runtime. Do not install
+// a second Vue instance, replace its component registry, or bind listeners again.
+if (created) {
+  const frappeDeskUIAdapter = createFrappeDeskUIAdapter();
 
-runtime.registerAdapter("export", edgeExportAdapter);
-runtime.registerAdapter("print", edgePrintAdapter);
-runtime.registerAdapter("frappe-desk-ui", frappeDeskUIAdapter);
-runtime.print = edgePrintAdapter;
-runtime.frappeDeskUI = frappeDeskUIAdapter;
-runtime.mountSharedPageShell = (options = {}) => mountSharedPageShell(runtime, options);
-runtime.suppressNativeDeskPageChrome = suppressNativeDeskPageChrome;
+  runtime.registerAdapter("export", edgeExportAdapter);
+  runtime.registerAdapter("print", edgePrintAdapter);
+  runtime.registerAdapter("frappe-desk-ui", frappeDeskUIAdapter);
+  runtime.print = edgePrintAdapter;
+  runtime.frappeDeskUI = frappeDeskUIAdapter;
+  runtime.mountSharedPageShell = (options = {}) => mountSharedPageShell(runtime, options);
+  runtime.suppressNativeDeskPageChrome = suppressNativeDeskPageChrome;
 
-if (typeof globalThis !== "undefined") {
-  exposeEdgeSuiteRuntime(runtime, globalThis);
-  installThemeRuntime(runtime, globalThis);
-  installProductContextBridge(runtime, globalThis);
-  installProductMenuMountEnhancements(runtime);
-  installSharedShellEnhancements(runtime);
-  installSidebarFocusLifecycle(runtime);
-  suppressNativeNotificationRuntime(runtime);
-  installContextIdentityResolver();
-  installEdgeSuiteInteractionRuntime(runtime, globalThis);
-  installDropdownViewportRuntime(globalThis);
-  installEdgeSuiteReportRuntime(runtime, globalThis);
-  installEdgeSuiteReportExportRuntime(runtime, globalThis);
-  installEdgeSuiteReportPrintRuntime(runtime, globalThis);
-  installSidebarAccordionRuntime(globalThis);
-  installWorkflowSaveBridge(globalThis);
-  installProductMenuExtras(runtime, globalThis);
-  installProductMenuReliability(runtime, globalThis);
-  installProductMenuGlobalActionRecovery(runtime, globalThis);
+  if (typeof globalThis !== "undefined") {
+    exposeEdgeSuiteRuntime(runtime, globalThis);
+    installThemeRuntime(runtime, globalThis);
+    installProductContextBridge(runtime, globalThis);
+    installProductMenuMountEnhancements(runtime);
+    installSharedShellEnhancements(runtime);
+    installSidebarFocusLifecycle(runtime);
+    suppressNativeNotificationRuntime(runtime);
+    installContextIdentityResolver();
+    installEdgeSuiteInteractionRuntime(runtime, globalThis);
+    installDropdownViewportRuntime(globalThis);
+    installEdgeSuiteReportRuntime(runtime, globalThis);
+    installEdgeSuiteReportExportRuntime(runtime, globalThis);
+    installEdgeSuiteReportPrintRuntime(runtime, globalThis);
+    installSidebarAccordionRuntime(globalThis);
+    installWorkflowSaveBridge(globalThis);
+    installProductMenuExtras(runtime, globalThis);
+    installProductMenuReliability(runtime, globalThis);
+    installProductMenuGlobalActionRecovery(runtime, globalThis);
+  }
 }
 
 export * from "./edgeui/components";

@@ -1,7 +1,9 @@
+import { pickSharedBranch, safeToChangeWorkingContext, sharedBranchManagesProduct } from "./shared_branch_ui.js";
+
 const GET_CONTEXT_METHOD = "edgesuite_ui.api.product_context.get_product_context";
 const SWITCH_PRODUCT_METHOD = "edgesuite_ui.api.product_context.switch_product";
 
-function callFrappe(target, method, args = {}) {
+function callFrappe(target, method, args = {}, type = "POST") {
   return new Promise((resolve, reject) => {
     if (!target.frappe?.call) {
       reject(new Error("Frappe product context API is unavailable."));
@@ -10,6 +12,7 @@ function callFrappe(target, method, args = {}) {
     target.frappe.call({
       method,
       args,
+      type,
       callback(response) {
         resolve(response?.message || {});
       },
@@ -40,9 +43,24 @@ export function installProductContextBridge(runtime, target = globalThis) {
   }
 
   runtime.setProductSwitchHandler(async ({ product }) => {
-    const context = await callFrappe(target, SWITCH_PRODUCT_METHOD, {
-      product_key: product.key || product.product_key,
-    });
+    const key = product.key || product.product_key;
+    if (sharedBranchManagesProduct(target,key) && !safeToChangeWorkingContext(target)) {
+      return { cancelled:true };
+    }
+    let context = await callFrappe(target, SWITCH_PRODUCT_METHOD, {product_key:key});
+    if (context?.branch_context?.selection_required) {
+      const branch = await pickSharedBranch(runtime,target,context.branch_context);
+      if (!branch) return { cancelled:true };
+      context = await callFrappe(target, SWITCH_PRODUCT_METHOD, {
+        product_key:key, branch_unit_id:branch,
+      });
+      if (context?.branch_context?.selection_required) {
+        throw new Error("The selected working branch is no longer available.");
+      }
+    }
+    if (context?.active_product !== key) {
+      throw new Error("The requested product could not be opened.");
+    }
     runtime.setAvailableProducts(context || {});
     return context;
   });

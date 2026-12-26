@@ -442,6 +442,14 @@
 	globalThis[GUARD_KEY] = {
 		state,
 		refresh: beginRouteCheck,
+		filterNavigationItems(items) {
+			const filtered = filterMenuItems(items);
+			for (const item of filtered) {
+				if (Array.isArray(item.items)) item.items.forEach(collectMenuItem);
+				else collectMenuItem(item);
+			}
+			return filtered;
+		},
 		destroy() {
 			if (state.verifyTimer) globalThis.clearTimeout?.(state.verifyTimer);
 			state.observer?.disconnect?.();
