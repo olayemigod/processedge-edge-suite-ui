@@ -1,4 +1,5 @@
 import { edgeIconMarkup } from "./icons";
+import { identityContentHost } from "./dom_owned_identity.js";
 
 function normalizedText(value) {
   return String(value || "").replace(/\s+/g, " ").trim();
@@ -50,9 +51,10 @@ function setText(element, value) {
 function setImageOrIcon(mark, { logo = "", icon = "grid", label = "" } = {}) {
   if (!mark) return;
   const signature = `${logo}|${icon}|${label}`;
-  if (mark.dataset.edgeContextIdentity === signature) return;
+  const owned = identityContentHost(mark);
+  if (mark.dataset.edgeContextIdentity === signature && owned.children.length) return;
   mark.dataset.edgeContextIdentity = signature;
-  mark.replaceChildren();
+  owned.replaceChildren();
   mark.classList.toggle("edge-identity-mark--image", Boolean(logo));
 
   if (logo) {
@@ -62,7 +64,7 @@ function setImageOrIcon(mark, { logo = "", icon = "grid", label = "" } = {}) {
     image.alt = label;
     image.loading = "eager";
     image.decoding = "async";
-    mark.appendChild(image);
+    owned.appendChild(image);
     return;
   }
 
@@ -70,7 +72,7 @@ function setImageOrIcon(mark, { logo = "", icon = "grid", label = "" } = {}) {
   iconNode.className = "edge-icon edge-icon--sm";
   iconNode.setAttribute("aria-hidden", "true");
   iconNode.innerHTML = edgeIconMarkup(icon || "grid", { size: "sm" });
-  mark.appendChild(iconNode);
+  owned.appendChild(iconNode);
 }
 
 function applyContextIdentity(shell) {
