@@ -3,6 +3,7 @@ import { EdgeShellInformationBar } from "./shell_information_bar";
 
 import { EdgeNotificationBell } from "./components";
 import { edgeIconMarkup, productInitials } from "./icons";
+import { hasNavigation, shouldRecoverNavigation, readOwnedNavigation } from "./owned_shell_navigation.js";
 
 function slotValue(slots, name, fallback = null) {
   return slots[name] ? slots[name]() : fallback;
@@ -142,18 +143,24 @@ export const EdgeAppShell = defineComponent({
       notificationLogs: [],
       unreadCount: 0,
       registeredProduct: "",
+      ownedNavigation: [],
+      ownedNavigationGeneration: 0,
     };
   },
   mounted() {
     this.restoreSectionState();
     this.registerShell();
+    this.refreshOwnedNavigation();
+    document.addEventListener("edgesuite-context-changed", this.onOwnedContextChange);
     document.addEventListener("click", this.onDocumentClick);
     document.addEventListener("keydown", this.onDocumentKeydown);
     this.bindRealtimeNotifications();
     this.loadNotificationCount();
   },
   beforeUnmount() {
+    this.ownedNavigationGeneration++;
     this.unregisterShell();
+    document.removeEventListener("edgesuite-context-changed", this.onOwnedContextChange);
     document.removeEventListener("click", this.onDocumentClick);
     document.removeEventListener("keydown", this.onDocumentKeydown);
     this.unbindRealtimeNotifications();
@@ -167,21 +174,56 @@ export const EdgeAppShell = defineComponent({
       this.unregisterShell(oldProduct);
       this.registerShell(newProduct);
       this.restoreSectionState();
+      this.refreshOwnedNavigation();
     },
+    showSidebar() { this.refreshOwnedNavigation(); },
     menuItems: {
       deep: true,
       handler() {
         this.restoreSectionState();
+        this.refreshOwnedNavigation();
       },
     },
   },
   methods: {
+    effectiveNavigation() {
+      return hasNavigation(this.menuItems) ? this.menuItems :
+        (normalizedProduct(this.product) === "retailedge" && this.showSidebar && !this.$slots.sidebar ? this.ownedNavigation : []);
+    },
+
+    usingOwnedNavigation() {
+      return !hasNavigation(this.menuItems) && hasNavigation(this.effectiveNavigation());
+    },
+
+    async refreshOwnedNavigation() {
+      const generation = ++this.ownedNavigationGeneration;
+      this.ownedNavigation = [];
+      const product = this.product;
+      if (!shouldRecoverNavigation(product, this.menuItems, this.showSidebar, Boolean(this.$slots.sidebar))) return;
+      try {
+        const runtime = globalThis.EdgeSuiteUI || globalThis.EdgeUI;
+        const items = await readOwnedNavigation(runtime, product);
+        if (generation !== this.ownedNavigationGeneration || product !== this.product ||
+            !shouldRecoverNavigation(product, this.menuItems, this.showSidebar, Boolean(this.$slots.sidebar))) return;
+        this.ownedNavigation = items;
+        this.restoreSectionState();
+      } catch (error) {
+        // Fail closed. A loading or unauthorized page never inherits another product's menu.
+        if (generation === this.ownedNavigationGeneration) this.ownedNavigation = [];
+        console.warn("[EdgeSuite] RetailEdge navigation recovery unavailable", error);
+      }
+    },
+
+    onOwnedContextChange(event) {
+      if (event?.detail?.product && normalizedProduct(event.detail.product) === normalizedProduct(this.product)) this.refreshOwnedNavigation();
+    },
+
     storageKey() {
       if (this.sectionStateKey) return this.sectionStateKey;
       return `edgeui:${normalizedProduct(this.product || this.title)}:sidebar-sections`;
     },
 
-    activeGroupKey(groups = normalizedGroups(this.menuItems)) {
+    activeGroupKey(groups = normalizedGroups(this.effectiveNavigation())) {
       const activeGroup = groups.find((group) =>
         group.items.some((item) => item?.route === this.activeRoute),
       );
@@ -201,7 +243,7 @@ export const EdgeAppShell = defineComponent({
     },
 
     restoreSectionState() {
-      const groups = normalizedGroups(this.menuItems);
+      const groups = normalizedGroups(this.effectiveNavigation());
       const defaults = new Set(
         groups.filter((group) => group.defaultCollapsed).map((group) => String(group.key)),
       );
@@ -281,6 +323,13 @@ export const EdgeAppShell = defineComponent({
       if (!route) return;
       this.mobileSidebarOpen = false;
       this.closeTopbarMenus();
+      if (this.usingOwnedNavigation()) {
+        if (normalizedGroups(this.ownedNavigation).some(group => group.items.some(item => item.route === route))) {
+          const adapter = (globalThis.EdgeSuiteUI || globalThis.EdgeUI)?.getAdapter?.("shell:retailedge");
+          if (adapter?.open?.(route) === true) return;
+        }
+        return;
+      }
       this.$emit("navigate", route);
     },
 
@@ -708,10 +757,10 @@ export const EdgeAppShell = defineComponent({
 
   render() {
     const slots = this.$slots;
-    const groups = normalizedGroups(this.menuItems);
+    const groups = normalizedGroups(this.effectiveNavigation());
     const contextChips = [
       this.tenantName ? { icon: "building", value: this.tenantName } : null,
-      this.branchName ? { icon: "layers", value: this.branchName } : null,
+      this.branchName && !slots.workingBranch ? { icon: "layers", value: this.branchName } : null,
     ].filter(Boolean);
 
     const builtInSidebar =
@@ -843,12 +892,15 @@ export const EdgeAppShell = defineComponent({
           h(
             "div",
             { class: "edge-topbar-context", "aria-label": "Active context" },
-            contextChips.map((chip) =>
-              h("span", { class: "edge-context-chip", key: chip.value }, [
-                h(EdgeIcon, { name: chip.icon, size: "xs" }),
-                h("span", chip.value),
-              ]),
-            ),
+            [
+              ...contextChips.map((chip) =>
+                h("span", { class: "edge-context-chip", key: chip.value }, [
+                  h(EdgeIcon, { name: chip.icon, size: "xs" }),
+                  h("span", chip.value),
+                ]),
+              ),
+              slotValue(slots, "workingBranch"),
+            ],
           ),
           h("div", { class: "edge-topbar-actions" }, [
             customNotificationContent,

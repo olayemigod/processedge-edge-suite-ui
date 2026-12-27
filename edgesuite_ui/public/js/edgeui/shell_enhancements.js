@@ -3,6 +3,8 @@ import { defineComponent, h } from "vue";
 import { EdgeNotificationBell } from "./components";
 import { edgeIconMarkup } from "./icons";
 import { EdgeIcon } from "./professional_components";
+import { createWorkingBranchControl, sharedHeaderBranchProduct } from "./shared_branch_ui.js";
+import { identityContentHost } from "./dom_owned_identity.js";
 
 function normalizedProduct(value) {
   return (
@@ -396,9 +398,10 @@ function setText(element, value) {
 function setMark(mark, { logo = "", icon = "grid", alt = "" } = {}) {
   if (!mark) return;
   const signature = `${logo}|${icon}|${alt}`;
-  if (mark.dataset.edgeIdentitySignature === signature) return;
+  const owned = identityContentHost(mark);
+  if (mark.dataset.edgeIdentitySignature === signature && owned.children.length) return;
   mark.dataset.edgeIdentitySignature = signature;
-  mark.replaceChildren();
+  owned.replaceChildren();
   mark.classList.toggle("edge-identity-mark--image", Boolean(logo));
 
   if (logo) {
@@ -408,7 +411,7 @@ function setMark(mark, { logo = "", icon = "grid", alt = "" } = {}) {
     image.alt = alt;
     image.loading = "eager";
     image.decoding = "async";
-    mark.appendChild(image);
+    owned.appendChild(image);
     return;
   }
 
@@ -416,7 +419,7 @@ function setMark(mark, { logo = "", icon = "grid", alt = "" } = {}) {
   iconNode.className = "edge-icon edge-icon--sm";
   iconNode.setAttribute("aria-hidden", "true");
   iconNode.innerHTML = edgeIconMarkup(icon || "grid", { size: "sm" });
-  mark.appendChild(iconNode);
+  owned.appendChild(iconNode);
 }
 
 function applyShellIdentity(shell) {
@@ -496,6 +499,7 @@ export function installSharedShellEnhancements(edgeUI) {
   const OriginalShell = edgeUI.components?.EdgeAppShell;
   if (!OriginalShell || typeof edgeUI.registerComponent !== "function") return edgeUI;
 
+  const WorkingBranchControl = createWorkingBranchControl(edgeUI, globalThis);
   const EnhancedEdgeAppShell = defineComponent({
     name: "EnhancedEdgeAppShell",
     inheritAttrs: false,
@@ -515,6 +519,22 @@ export function installSharedShellEnhancements(edgeUI) {
         };
 
         const slots = { ...(context.slots || {}) };
+        // Retail retains its POS-aware native operating-context control.
+        // Edu and Vet use the same permission-checked header branch picker
+        // when the merchant opts into Foundation shared context.
+        // The POS-aware RetailEdge control is an imperative island. Vue owns
+        // its stable host; RetailEdge owns only the contents of that host.
+        if (product === "retailedge" && !slots.workingBranch) {
+          slots.workingBranch = () => h("div", {
+            class: "retailedge-topbar-branch-switcher",
+            "data-edge-working-branch-host": "retailedge",
+            "aria-label": "Working branch",
+          });
+        }
+        const sharedProduct = sharedHeaderBranchProduct(globalThis, product, Boolean(slots.workingBranch));
+        if (sharedProduct) {
+          slots.workingBranch = () => h(WorkingBranchControl, { product:sharedProduct });
+        }
         if (useSharedNotifications) {
           slots.notifications = () =>
             h(EdgeNotificationCenter, {

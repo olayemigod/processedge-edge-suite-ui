@@ -180,8 +180,8 @@ def get_product_context() -> dict:
 	}
 
 
-@frappe.whitelist()
-def switch_product(product_key: str) -> dict:
+@frappe.whitelist(methods=["POST"])
+def switch_product(product_key: str, branch_unit_id: str | None = None) -> dict:
 	products = get_available_products()
 	key = _normalize_key(product_key)
 	selected = next(
@@ -193,9 +193,24 @@ def switch_product(product_key: str) -> dict:
 			_("This product is not currently available."),
 			frappe.PermissionError,
 		)
+	providers = _flatten_provider_paths(
+		frappe.get_hooks("edgesuite_product_branch_activation_providers", default=[])
+	)
+	if len(providers) > 1:
+		frappe.throw(_("Shared branch configuration is ambiguous."), frappe.PermissionError)
+	branch_context = frappe.get_attr(providers[0])(key, branch_unit_id) if providers else {"managed": False}
+	if branch_context.get("selection_required"):
+		return {
+			"active_product": _active_product(products),
+			"available_products": [_public_product(product) for product in products],
+			"branch_context": branch_context,
+		}
 	_set_cached_active_product(key)
-	return {
+	result = {
 		"active_product": key,
 		"available_products": [_public_product(product) for product in products],
 		"home_route": selected.get("home_route") or "",
 	}
+	if branch_context.get("managed"):
+		result["branch_context"] = branch_context
+	return result
