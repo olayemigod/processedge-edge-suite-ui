@@ -193,7 +193,9 @@ def switch_product(product_key: str, branch_unit_id: str | None = None) -> dict:
 			_("This product is not currently available."),
 			frappe.PermissionError,
 		)
-	providers = _flatten_provider_paths(frappe.get_hooks("edgesuite_product_branch_activation_providers", default=[]))
+	providers = _flatten_provider_paths(
+		frappe.get_hooks("edgesuite_product_branch_activation_providers", default=[])
+	)
 	if len(providers) > 1:
 		frappe.throw(_("Shared branch configuration is ambiguous."), frappe.PermissionError)
 	branch_context = frappe.get_attr(providers[0])(key, branch_unit_id) if providers else {"managed": False}
