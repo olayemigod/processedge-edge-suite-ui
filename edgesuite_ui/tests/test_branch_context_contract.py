@@ -61,3 +61,12 @@ def test_branch_context_runtime_versions_are_aligned():
 	assert f'EDGE_SUITE_UI_VERSION = "{__version__}"' in read(BUNDLE)
 	assert f'__version__ = "{__version__}"' in read(INIT)
 	assert package["version"] == __version__
+
+
+def test_shared_working_branch_control_is_reusable_without_new_authority():
+	shell = read(ROOT / "edgesuite_ui/public/js/edgeui/shell_enhancements.js")
+	shared = read(ROOT / "edgesuite_ui/public/js/edgeui/shared_branch_ui.js")
+	assert 'edgeUI.registerComponent("EdgeSharedWorkingBranchControl", WorkingBranchControl' in shell
+	assert "h(WorkingBranchControl, { product:sharedProduct })" in shell
+	assert "config.choose_branch" in shared
+	assert "safeToChangeWorkingContext(target)" in shared

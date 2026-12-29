@@ -548,6 +548,7 @@ export function installSharedShellEnhancements(edgeUI) {
     },
   });
 
+  edgeUI.registerComponent("EdgeSharedWorkingBranchControl", WorkingBranchControl, { replace: true });
   edgeUI.registerComponent("EdgeNotificationCenter", EdgeNotificationCenter, { replace: true });
   edgeUI.registerComponent("EdgeAppShell", EnhancedEdgeAppShell, { replace: true });
   edgeUI.registerAdapter("notifications:default", defaultNotificationProvider, { replace: true });
