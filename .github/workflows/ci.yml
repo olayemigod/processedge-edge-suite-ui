@@ -70,6 +70,7 @@ jobs:
           set -o pipefail
           python -m pytest -q \
             edgesuite_ui/tests/test_edgeui_asset_contract.py \
+            edgesuite_ui/tests/test_desk_asset_versioning.py \
             edgesuite_ui/tests/test_release_governance_contract.py \
             edgesuite_ui/tests/test_product_menu_contract.py \
             edgesuite_ui/tests/test_create_navigation_contract.py \

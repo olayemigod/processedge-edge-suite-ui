@@ -1,3 +1,5 @@
+from edgesuite_ui.asset_urls import version_desk_assets as _version_desk_assets
+
 app_name = "edgesuite_ui"
 app_title = "EdgeSuite UI"
 app_publisher = "ProcessEdge Solutions"
@@ -67,6 +69,11 @@ app_include_js = [
 	"/assets/edgesuite_ui/js/edgeui_ctrl_k_guard.js",
 	"/assets/edgesuite_ui/js/edgeui_ctrl_s_guard.js",
 ]
+
+# Plain public URLs are cached as immutable by Frappe Cloud. Their byte-derived
+# query version changes on deployment; existing hashed bundle keys stay intact.
+app_include_css = _version_desk_assets(app_include_css)
+app_include_js = _version_desk_assets(app_include_js)
 
 # Desk access management is an additive interface-exposure layer only. Frappe
 # permissions, User Permissions, Page/Report permissions and product-owned
